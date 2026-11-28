@@ -21,6 +21,21 @@ export const DEFAULT_CATEGORIES: Category[] = [
 export const COUNT_UNITS = ['יחידה', 'חבילה', 'קרטון', 'קופסה', 'בקבוק', 'שקית', 'גביע', 'מגש', 'אריזה', 'גליל', 'שפופרת', 'צנצנת'];
 export const SHOP_UNITS = [...COUNT_UNITS, 'ק"ג', 'גרם', 'ליטר'];
 
+const PLURAL: Record<string, string> = {
+  'יחידה': 'יחידות', 'חבילה': 'חבילות', 'קרטון': 'קרטונים', 'קופסה': 'קופסאות', 'בקבוק': 'בקבוקים', 'שקית': 'שקיות',
+  'גביע': 'גביעים', 'מגש': 'מגשים', 'אריזה': 'אריזות', 'גליל': 'גלילים', 'שפופרת': 'שפופרות', 'צנצנת': 'צנצנות', 'ליטר': 'ליטר', 'גרם': 'גרם',
+};
+
+/** Hebrew unit label agreeing with the number ("1 חבילה", "4 חבילות"). */
+export function unitFor(n: number | null | undefined, unit: string): string {
+  if (n === 1) return unit;
+  return PLURAL[unit] ?? unit;
+}
+
+export function qtyText(n: number | null | undefined, unit: string): string {
+  return `${n ?? '?'} ${unitFor(n, unit)}`;
+}
+
 export function recommendTracking(categoryId: string): Tracking {
   if (categoryId === 'meat_fresh' || categoryId === 'frozen') return 'weight';
   if (categoryId === 'produce' || categoryId === 'bread' || categoryId === 'paper') return 'status';

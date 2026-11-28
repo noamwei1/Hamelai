@@ -59,6 +59,8 @@ export interface Product {
   createdAt: number;
   updatedAt: number;
   updatedBy: string;
+  /** batchId -> day number until which expiry reminders are snoozed ("עדיין במלאי" / "לבדיקה מאוחר יותר") */
+  snoozed?: Record<string, number>;
 }
 
 export interface Category {

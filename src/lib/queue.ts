@@ -35,11 +35,15 @@ export class OpQueue {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private backoff = 1000;
 
-  constructor(
-    private runner: (op: QueuedOp) => Promise<RunResult>,
-    private store: KVStore,
-    private isOnline: () => boolean = () => true,
-  ) {}
+  private runner: (op: QueuedOp) => Promise<RunResult>;
+  private store: KVStore;
+  private isOnline: () => boolean;
+
+  constructor(runner: (op: QueuedOp) => Promise<RunResult>, store: KVStore, isOnline: () => boolean = () => true) {
+    this.runner = runner;
+    this.store = store;
+    this.isOnline = isOnline;
+  }
 
   load(uid: string): void {
     this.key = `hamlai.queue.${uid}`;

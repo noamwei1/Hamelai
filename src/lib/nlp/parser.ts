@@ -132,7 +132,7 @@ export function parseCommands(input: string, knownProducts: Matchable[] = []): P
   let lastIntent: Intent | null = null;
   for (const clause of splitClauses(text)) {
     const { intent: found, rest } = detectIntent(clause);
-    const intent = found ?? lastIntent;
+    const intent: Intent | null = found ?? lastIntent;
     if (!intent) continue;
     lastIntent = intent;
     for (const item of splitItems(cleanPhrase(rest), knownStems)) {

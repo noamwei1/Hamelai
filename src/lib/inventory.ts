@@ -3,6 +3,7 @@
 
 import { NO_EXPIRY, expirySortKey, isValidExpiry } from './dates';
 import { productNorm } from './normalize';
+import { qtyText } from './categories';
 import type { Batch, Expiry, Product, StockStatus, Tracking } from './types';
 
 export interface BatchChange {
@@ -377,7 +378,7 @@ export function formatGrams(g: number): string {
 
 export function formatQty(p: Pick<Product, 'tracking' | 'unit'>, qty: number): string {
   if (p.tracking === 'weight') return formatGrams(qty);
-  return `${qty} ${p.unit || 'יח׳'}`;
+  return qtyText(qty, p.unit || 'יחידה');
 }
 
 /** Parse a kg string like "1.5" or "0,75" to integer grams. */
