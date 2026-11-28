@@ -1,0 +1,11 @@
+node_modules
+dist
+dev-dist
+*.log
+.firebase
+.env.local
+household.config.json
+firestore.rules
+public/ocr
+coverage
+test-results

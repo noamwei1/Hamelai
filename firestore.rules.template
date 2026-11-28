@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// Security rules for "המלאי שלנו".
+// Generated from firestore.rules.template by scripts/gen-rules.mjs — edit the template, not firestore.rules.
+// Only the two household members listed below can read or write any data.
+// Membership is part of the deployed rules, so no client can grant itself access.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in __MEMBERS__;
+    }
+
+    function nonNegInt(v) { return v is int && v >= 0; }
+    function optNonNegInt(v) { return v == null || nonNegInt(v); }
+    function num(v) { return v is int || v is float; }
+    function str(v, max) { return v is string && v.size() <= max; }
+
+    function validExpiry(e) {
+      return e.kind in ['day', 'month', 'none']
+        && e.type in ['use_by', 'best_before', 'unknown']
+        && (e.kind == 'none' || (e.y is int && e.y >= 2000 && e.y <= 2100 && e.m is int && e.m >= 1 && e.m <= 12))
+        && (e.kind != 'day' || (e.d is int && e.d >= 1 && e.d <= 31));
+    }
+    function validBatch(b) {
+      return str(b.id, 120) && (b.qty == null || nonNegInt(b.qty)) && validExpiry(b.expiry)
+        && b.needsDate is bool && optNonNegInt(b.costPerUnit);
+    }
+    function batchAt(list, i) { return list.size() <= i || validBatch(list[i]); }
+    function validBatches(list) {
+      return list is list && list.size() <= 40
+        && batchAt(list, 0) && batchAt(list, 1) && batchAt(list, 2) && batchAt(list, 3) && batchAt(list, 4)
+        && batchAt(list, 5) && batchAt(list, 6) && batchAt(list, 7) && batchAt(list, 8) && batchAt(list, 9);
+    }
+
+    function validProduct(d, pid) {
+      return d.id == pid
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && str(d.variant, 60) && str(d.category, 40) && str(d.unit, 20) && str(d.packageSize, 40)
+        && d.tracking in ['status', 'count', 'weight']
+        && d.trackExpiry is bool && d.favorite is bool && d.archived is bool
+        && (d.status == null || d.status in ['enough', 'low', 'out'])
+        && validBatches(d.batches)
+        && nonNegInt(d.total)
+        && d.aliases is list && d.aliases.size() <= 50
+        && d.lastOps is list && d.lastOps.size() <= 30
+        && d.recent is list && d.recent.size() <= 20
+        && d.purchaseLog is list && d.purchaseLog.size() <= 12
+        && d.rev is int;
+    }
+
+    function validShopping(d, sid) {
+      return d.id == sid && d.productId == sid
+        && num(d.desiredQty) && d.desiredQty > 0 && d.desiredQty <= 1000
+        && str(d.unit, 20) && str(d.note, 120)
+        && d.purchased is bool
+        && (d.purchasedQty == null || (num(d.purchasedQty) && d.purchasedQty >= 0 && d.purchasedQty <= 1000));
+    }
+
+    function validSession(d, sid) {
+      return d.id == sid && str(d.store, 60) && d.kind in ['major', 'supplementary']
+        && optNonNegInt(d.totalAgorot) && d.items is list && d.items.size() <= 300
+        && d.categorySpend is map && d.receiptFingerprints is list && nonNegInt(d.unattributedDiscount);
+    }
+
+    match /households/{hid} {
+      allow read, write: if false;
+
+      function hh() { return hid == 'main' && isMember(); }
+
+      match /products/{pid} {
+        allow read: if hh();
+        allow create, update: if hh() && validProduct(request.resource.data, pid);
+        allow delete: if false; // products are archived, never deleted
+      }
+
+      match /shopping/{sid} {
+        allow read, delete: if hh();
+        allow create, update: if hh() && validShopping(request.resource.data, sid);
+      }
+
+      // Shopping sessions can be created once (idempotent completion). Later updates may only
+      // touch receipt/finance fields, never re-apply purchases.
+      match /sessions/{sid} {
+        allow read: if hh();
+        allow create: if hh() && validSession(request.resource.data, sid);
+        allow update: if hh() && validSession(request.resource.data, sid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['items', 'totalAgorot', 'categorySpend', 'unattributedDiscount', 'receiptFingerprints', 'store', 'kind']);
+        allow delete: if false;
+      }
+
+      // Receipt fingerprints: create-only, so the same receipt cannot be imported twice.
+      match /receipts/{fp} {
+        allow read: if hh();
+        allow create: if hh() && str(request.resource.data.sessionId, 80);
+        allow update, delete: if false;
+      }
+
+      // Idempotency markers for inventory operations: create-only.
+      match /applied/{opId} {
+        allow read: if hh();
+        allow create: if hh() && str(request.resource.data.type, 40);
+        allow update, delete: if false;
+      }
+
+      match /waste/{wid} {
+        allow read: if hh();
+        allow create: if hh() && optNonNegInt(request.resource.data.costAgorot)
+          && optNonNegInt(request.resource.data.qty) && str(request.resource.data.productId, 80);
+        allow update, delete: if false;
+      }
+
+      match /meta/{mid} {
+        allow read, write: if hh() && mid in ['categories', 'settings', 'onboarding'];
+      }
+      match /reviews/{rid} {
+        allow read, write: if hh();
+      }
+      match /mappings/{mid} {
+        allow read, write: if hh() && (request.resource == null || str(request.resource.data.productId, 80));
+      }
+      match /stats/{month} {
+        allow read, write: if hh();
+      }
+    }
+  }
+}
