@@ -9,3 +9,4 @@ firestore.rules
 public/ocr
 coverage
 test-results
+.env.production
