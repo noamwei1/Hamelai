@@ -5,9 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/copy-ocr.mjs && tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "rules": "node scripts/gen-rules.mjs",
+    "ocr": "node scripts/copy-ocr.mjs",
+    "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-hamlai \"vitest run -c vitest.integration.config.ts\"",
+    "deploy": "node scripts/gen-rules.mjs && npm run build && firebase deploy --only firestore:rules,firestore:indexes,hosting"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
